@@ -1,0 +1,26 @@
+skip_index_ttl_copy	Full	0	2
+skip_index_ttl_link	Full	1	2
+skip_index_ttl_no_files	Full	0	2
+skip_index_ttl_packed	Packed	0	2
+skip_index_ttl_replacing	Full	0	3
+skip_index_ttl_uuid	Full	0	2
+skip_index_ttl_copy	1
+skip_index_ttl_link	0
+skip_index_ttl_no_files	0
+skip_index_ttl_packed	1
+skip_index_ttl_replacing	1
+skip_index_ttl_uuid	1
+1	b
+2	c
+skip_index_ttl_copy	1
+skip_index_ttl_link	0
+skip_index_ttl_no_files	0
+skip_index_ttl_packed	1
+skip_index_ttl_replacing	0
+skip_index_ttl_uuid	1
+skip_index_ttl_link	['TTLClearIndexMerge']
+skip_index_ttl_replacing	['RegularMerge','TTLClearIndexMerge']
+materialized	1	1
+no TTLClearIndex merge	1	1
+rewritten	2	0
+skipped	2	0

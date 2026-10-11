@@ -1,4 +1,4 @@
--- The TTL of a skip index. Regular merges remove expired indexes.
+-- The TTL of a skip index with `ttl_clear_index_merges = 0`. Only regular merges remove expired indexes here.
 
 DROP TABLE IF EXISTS skip_index_ttl;
 DROP TABLE IF EXISTS skip_index_ttl_same_expr;
@@ -17,6 +17,7 @@ CREATE TABLE skip_index_ttl
 ENGINE = MergeTree
 ORDER BY k
 SETTINGS
+    ttl_clear_index_merges = 0,
     index_granularity = 2,
     index_granularity_bytes = '10Mi',
     min_bytes_for_wide_part = 0,
