@@ -1145,8 +1145,7 @@ static StoragePtr create(const StorageFactory::Arguments & args)
             }
         }
 
-        auto column_ttl_asts = columns.getColumnTTLs();
-        for (const auto & [name, ast] : column_ttl_asts)
+        auto get_ttl = [&](const ASTPtr & ast)
         {
             auto new_ttl_entry = TTLDescription::getTTLFromAST(ast, columns, context, metadata.primary_key, ttl_validation_mode);
             /// The analysis above is in the global context, where the aggregates are not checked against the settings of the
@@ -1154,8 +1153,15 @@ static StoragePtr create(const StorageFactory::Arguments & args)
             /// context, as the table TTL is.
             if (ttl_validation_mode == TTLValidationMode::Validate)
                 TTLDescription::getTTLFromAST(ast, columns, args.getLocalContext(), metadata.primary_key, ttl_validation_mode);
-            metadata.column_ttls_by_name[name] = new_ttl_entry;
-        }
+            return new_ttl_entry;
+        };
+
+        auto column_ttl_asts = columns.getColumnTTLs();
+        for (const auto & [name, ast] : column_ttl_asts)
+            metadata.column_ttls_by_name[name] = get_ttl(ast);
+
+        for (const auto & [name, ast] : metadata.secondary_indices.getIndexTTLs())
+            metadata.index_ttls_by_name[name] = get_ttl(ast);
 
         auto constraints = metadata.constraints.getConstraints();
         if (args.query.columns_list && args.query.columns_list->constraints)

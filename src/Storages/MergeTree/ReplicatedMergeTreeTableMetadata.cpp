@@ -606,6 +606,13 @@ StorageInMemoryMetadata ReplicatedMergeTreeTableMetadata::Diff::getNewMetadata(c
         new_metadata.column_ttls_by_name[name] = new_ttl_entry;
     }
 
+    new_metadata.index_ttls_by_name.clear();
+    for (const auto & [name, ast] : new_metadata.secondary_indices.getIndexTTLs())
+    {
+        auto new_ttl_entry = TTLDescription::getTTLFromAST(ast, new_metadata.columns, context, new_metadata.primary_key, TTLValidationMode::Attach /* because it is replication */);
+        new_metadata.index_ttls_by_name[name] = new_ttl_entry;
+    }
+
     if (new_metadata.partition_key.definition_ast != nullptr)
         new_metadata.partition_key.recalculateWithNewColumns(new_metadata.columns, virtuals, context);
 

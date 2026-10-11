@@ -137,6 +137,15 @@ SELECT formatQueryFromJSON(replace(parseQueryToJSON('ALTER TABLE t MODIFY COLUMN
 SELECT formatQueryFromJSON(replace(parseQueryToJSON('ALTER TABLE t ADD INDEX idx a TYPE minmax AFTER b'), '"index":{', '"first":true,"index":{')); -- { serverError BAD_ARGUMENTS }
 
 -- ---------------------------------------------------------------------------
+-- The TTL of a skip index is a plain expression, like a column TTL. It is the last child of the
+-- declaration, also when the declaration has no type.
+-- ---------------------------------------------------------------------------
+SELECT formatQueryFromJSON(parseQueryToJSON('ALTER TABLE t ADD INDEX idx a TYPE minmax TTL d + 1 AFTER b'));
+SELECT formatQueryFromJSON(parseQueryToJSON('CREATE INDEX idx ON t (a) TTL d'));
+SELECT formatQueryFromJSON(replace(parseQueryToJSON('CREATE INDEX idx ON t (a) TTL d'), '"ttl":{"type":"Identifier","name":"d"}', '"ttl":{"type":"ExpressionList","children":[{"type":"Identifier","name":"d"}]}')); -- { serverError BAD_ARGUMENTS }
+SELECT formatQueryFromJSON(replace(parseQueryToJSON('CREATE INDEX idx ON t (a) TTL d'), '"ttl":{"type":"Identifier","name":"d"}', '"ttl":{"type":"TTLElement","mode":"DELETE","destination_type":"DELETE","if_exists":false,"ttl_expr":{"type":"Identifier","name":"d"}}')); -- { serverError BAD_ARGUMENTS }
+
+-- ---------------------------------------------------------------------------
 -- `LIMIT BY ALL` is parser-produced with an empty `limit_by` list (so it must round-trip), but a
 -- *non-empty* explicit `LIMIT BY` list alongside `LIMIT BY ALL` is parser-impossible.
 -- ---------------------------------------------------------------------------

@@ -71,6 +71,9 @@ void MergeTreeDataPartTTLInfos::update(const MergeTreeDataPartTTLInfos & other_i
     for (const auto & [name, ttl_info] : other_infos.recompression_ttl)
         recompression_ttl[name].update(ttl_info);
 
+    for (const auto & [name, ttl_info] : other_infos.indices_ttl)
+        indices_ttl[name].update(ttl_info);
+
     for (const auto & [expression, ttl_info] : other_infos.moves_ttl)
         moves_ttl[expression].update(ttl_info);
 
@@ -167,6 +170,11 @@ void MergeTreeDataPartTTLInfos::read(ReadBuffer & in)
     {
         const JSON & rows_where = json["rows_where"];
         fill_ttl_info_map(rows_where, rows_where_ttl, true);
+    }
+    if (json.has("indices"))
+    {
+        const JSON & indices = json["indices"];
+        fill_ttl_info_map(indices, indices_ttl, false);
     }
 
     /// The versions that do not know these keys skip them; a time out of the `DateTime` range is malformed metadata.
@@ -271,6 +279,12 @@ void MergeTreeDataPartTTLInfos::write(WriteBuffer & out) const
     if (!rows_where_ttl.empty())
     {
         write_infos(rows_where_ttl, "rows_where", is_first);
+        is_first = false;
+    }
+
+    if (!indices_ttl.empty())
+    {
+        write_infos(indices_ttl, "indices", is_first);
         is_first = false;
     }
 
@@ -422,6 +436,9 @@ bool MergeTreeDataPartTTLInfos::hasAnyNonFinishedTTLs() const
     if (hasAnyNonFinishedTTLInMap(group_by_ttl))
         return true;
 
+    /// `TTLPartDropMergeSelector` uses this function to find parts with TTL work left. An unexpired
+    /// skip index TTL would make that selector rewrite the same part on every pass, so skip index TTLs
+    /// are skipped.
     return false;
 }
 

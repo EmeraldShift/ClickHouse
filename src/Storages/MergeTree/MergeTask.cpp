@@ -552,6 +552,9 @@ void MergeTask::ExecuteAndFinalizeHorizontalPart::extractMergingAndGatheringColu
 
         for (const auto & recompression_ttl : global_ctx->metadata_snapshot->getRecompressionTTLs())
             add_ttl_expression_columns(recompression_ttl);
+
+        for (const auto & [_, index_ttl] : global_ctx->metadata_snapshot->getIndexTTLs())
+            add_ttl_expression_columns(index_ttl);
     }
 
     for (auto it = global_ctx->skip_indexes_by_column.begin(); it != global_ctx->skip_indexes_by_column.end();)
@@ -738,9 +741,21 @@ bool MergeTask::ExecuteAndFinalizeHorizontalPart::prepare() const
         }
     }
 
+    /// Likewise for the TTL of a skip index, which a part stores by the TTL expression.
+    NameSet index_ttls_without_info;
     for (const auto & part : global_ctx->future_part->parts)
     {
-        if (columns_without_ttl_info.empty())
+        for (const auto & [expression, _] : part->ttl_infos.indices_ttl)
+        {
+            if (std::ranges::any_of(global_ctx->future_part->parts, [&](const auto & other_part)
+                { return !other_part->isEmpty() && !other_part->ttl_infos.indices_ttl.contains(expression); }))
+                index_ttls_without_info.insert(expression);
+        }
+    }
+
+    for (const auto & part : global_ctx->future_part->parts)
+    {
+        if (columns_without_ttl_info.empty() && index_ttls_without_info.empty())
         {
             global_ctx->new_data_part->ttl_infos.update(part->ttl_infos);
         }
@@ -749,6 +764,8 @@ bool MergeTask::ExecuteAndFinalizeHorizontalPart::prepare() const
             auto part_ttl_infos = part->ttl_infos;
             for (const auto & column : columns_without_ttl_info)
                 part_ttl_infos.columns_ttl.erase(column);
+            for (const auto & expression : index_ttls_without_info)
+                part_ttl_infos.indices_ttl.erase(expression);
             global_ctx->new_data_part->ttl_infos.update(part_ttl_infos);
         }
 

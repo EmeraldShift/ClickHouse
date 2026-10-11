@@ -363,6 +363,11 @@ TTLTransform::TTLTransform(
         algorithms.emplace_back(std::make_unique<TTLUpdateInfoAlgorithm>(
             getExpressions(recompression_ttl, subqueries_for_sets, context), recompression_ttl,
             TTLUpdateField::RECOMPRESSION_TTL, recompression_ttl.result_column, old_ttl_infos.recompression_ttl[recompression_ttl.result_column], current_time_, force_));
+
+    for (const auto & [name, index_ttl] : metadata_snapshot_->getIndexTTLs())
+        algorithms.emplace_back(std::make_unique<TTLUpdateInfoAlgorithm>(
+            getExpressions(index_ttl, subqueries_for_sets, context), index_ttl,
+            TTLUpdateField::INDICES_TTL, index_ttl.result_column, old_ttl_infos.indices_ttl[index_ttl.result_column], current_time_, force_));
 }
 
 static Block reorderColumns(Block block, const Block & header)

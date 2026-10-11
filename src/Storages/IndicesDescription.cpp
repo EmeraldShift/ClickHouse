@@ -429,6 +429,15 @@ bool IndicesDescription::hasType(const String & type) const
     return false;
 }
 
+IndicesDescription::IndexTTLs IndicesDescription::getIndexTTLs() const
+{
+    IndexTTLs ret;
+    for (const auto & index : *this)
+        if (auto ttl = index.definition_ast->as<ASTIndexDeclaration &>().getTTL())
+            ret.emplace(index.name, ttl);
+    return ret;
+}
+
 String IndicesDescription::explicitToString() const
 {
     if (empty())

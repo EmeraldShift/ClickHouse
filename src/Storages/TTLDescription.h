@@ -165,6 +165,8 @@ struct TTLDescription
 
 /// Mapping from column name to column TTL
 using TTLColumnsDescription = std::unordered_map<String, TTLDescription>;
+/// Mapping from skip index name to index TTL
+using TTLIndicesDescription = std::unordered_map<String, TTLDescription>;
 using TTLDescriptions = std::vector<TTLDescription>;
 
 /// Common TTL for all table. Specified after defining the table columns.

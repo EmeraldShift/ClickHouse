@@ -4179,6 +4179,12 @@ bool IMergeTreeDataPart::checkAllTTLCalculated(const StorageMetadataPtr & metada
             return false;
     }
 
+    for (const auto & [index_name, index_ttl_desc] : metadata_snapshot->getIndexTTLs())
+    {
+        if (!ttl_infos.indices_ttl.contains(index_ttl_desc.result_column))
+            return false;
+    }
+
     return true;
 }
 

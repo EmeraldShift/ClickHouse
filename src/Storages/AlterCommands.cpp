@@ -470,6 +470,7 @@ std::optional<AlterCommand> AlterCommand::parse(const ASTAlterCommand * command_
         const auto & ast_index_decl = command_ast->index_decl->as<ASTIndexDeclaration &>();
 
         command.index_name = ast_index_decl.name;
+        command.ttl = ast_index_decl.getTTL();
 
         if (command_ast->index)
             command.after_index_name = command_ast->index->as<ASTIdentifier &>().name();
@@ -1449,6 +1450,8 @@ void AlterCommand::apply(
                 const auto & declaration = index.definition_ast->as<const ASTIndexDeclaration &>();
                 ASTPtr expression = declaration.getExpression();
                 rename_in(expression, rename_data);
+                if (ASTPtr index_ttl = declaration.getTTL())
+                    rename_in(index_ttl, rename_data);
 
                 /// Of the named arguments of a `text` index, only the values of `preprocessor` and `postprocessor` can reference columns.
                 auto index_type = declaration.getType();
@@ -2107,6 +2110,34 @@ void AlterCommands::apply(
         {
             throw Exception(
                 exception.code(), "Cannot apply ALTER because it breaks the TTL of column {}: {}", backQuote(name), exception.message());
+        }
+    }
+
+    /// And to changes in the TTL expressions of skip indices. As for a column, only a TTL that this `ALTER` defines
+    /// is checked against the settings of the query.
+    NameSet indices_with_fresh_ttl;
+    for (const AlterCommand & command : *this)
+        if (!command.ignore && command.ttl && command.type == AlterCommand::ADD_INDEX)
+            indices_with_fresh_ttl.insert(command.index_name);
+    metadata_copy.index_ttls_by_name.clear();
+    for (const auto & [name, ast] : metadata_copy.secondary_indices.getIndexTTLs())
+    {
+        try
+        {
+            const bool is_stored_definition = !indices_with_fresh_ttl.contains(name);
+            metadata_copy.index_ttls_by_name[name] = TTLDescription::getTTLFromAST(
+                ast,
+                metadata_copy.columns,
+                context,
+                metadata_copy.primary_key,
+                context->getSettingsRef()[Setting::allow_suspicious_ttl_expressions] ? TTLValidationMode::SkipValidation
+                                                                                     : TTLValidationMode::Validate,
+                /*trust_recompression_codec=*/ is_stored_definition);
+        }
+        catch (const Exception & exception)
+        {
+            throw Exception(
+                exception.code(), "Cannot apply ALTER because it breaks the TTL of skip index {}: {}", backQuote(name), exception.message());
         }
     }
 

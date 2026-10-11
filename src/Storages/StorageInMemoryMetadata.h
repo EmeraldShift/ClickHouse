@@ -63,6 +63,8 @@ struct StorageInMemoryMetadata
     KeyDescription unique_key;
     /// Separate ttl expressions for columns
     TTLColumnsDescription column_ttls_by_name;
+    /// TTL expressions of skip indices. A part where the TTL of an index has expired doesn't store that index.
+    TTLIndicesDescription index_ttls_by_name;
     /// TTL expressions for table (Move and Rows)
     TTLTableDescription table_ttl;
     /// SETTINGS expression. Used by MergeTree, Buffer, Kafka, RabbitMQ.
@@ -175,10 +177,10 @@ struct StorageInMemoryMetadata
     /// Has at least one projection
     bool hasProjections() const;
 
-    /// Returns true if there is set table TTL, any column TTL or any move TTL.
-    bool hasAnyTTL() const { return hasAnyColumnTTL() || hasAnyTableTTL(); }
+    /// Returns true if there is set table TTL, any column TTL, any move TTL or any skip index TTL.
+    bool hasAnyTTL() const { return hasAnyColumnTTL() || hasAnyTableTTL() || hasAnyIndexTTL(); }
 
-    /// Returns true if only rows TTL is set, not even rows where.
+    /// Returns true if only rows TTL is set, not even rows where. Skip index TTLs are ignored.
     bool hasOnlyRowsTTL() const;
 
     /// Common tables TTLs (for rows and moves).
@@ -208,6 +210,10 @@ struct StorageInMemoryMetadata
     // Just wrapper for table TTLs, return info about recompression ttl
     const TTLDescriptions & getGroupByTTLs() const;
     bool hasAnyGroupByTTL() const;
+
+    /// TTLs of skip indices, by index name
+    const TTLIndicesDescription & getIndexTTLs() const;
+    bool hasAnyIndexTTL() const;
 
     using HasDependencyCallback = std::function<bool(const String &, ColumnDependency::Kind)>;
 

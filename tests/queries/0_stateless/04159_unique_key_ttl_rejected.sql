@@ -25,6 +25,12 @@ ENGINE = MergeTree
 UNIQUE KEY (id)
 ORDER BY (id); -- { serverError SUPPORT_IS_DISABLED }
 
+-- Skip index TTL rejected at CREATE.
+CREATE TABLE uk_ttl (id UInt64, d Date, v String, INDEX idx v TYPE minmax TTL d + INTERVAL 1 DAY)
+ENGINE = MergeTree
+UNIQUE KEY (id)
+ORDER BY (id); -- { serverError SUPPORT_IS_DISABLED }
+
 -- Without TTL: creates fine.
 CREATE TABLE uk_ttl (id UInt64, d Date, v String)
 ENGINE = MergeTree
@@ -41,6 +47,10 @@ ALTER TABLE uk_ttl MODIFY COLUMN v String TTL d + INTERVAL 1 DAY; -- { serverErr
 -- A column ALTER with no TTL clause is unaffected (command.ttl is null).
 ALTER TABLE uk_ttl ADD COLUMN w String;
 ALTER TABLE uk_ttl MODIFY COLUMN w String DEFAULT 'w';
+
+-- Skip index TTL via ALTER ADD INDEX rejected. An index without a TTL is unaffected.
+ALTER TABLE uk_ttl ADD INDEX idx v TYPE minmax TTL d + INTERVAL 1 DAY; -- { serverError SUPPORT_IS_DISABLED }
+ALTER TABLE uk_ttl ADD INDEX idx v TYPE minmax;
 
 DROP TABLE uk_ttl;
 

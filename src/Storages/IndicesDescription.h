@@ -120,6 +120,10 @@ struct IndicesDescription : public std::vector<IndexDescription>, IHints<>
     /// Index with type exists
     [[nodiscard]] bool hasType(const String & type) const;
 
+    /// The TTL expressions of the indices that have one, by index name
+    using IndexTTLs = std::unordered_map<String, ASTPtr>;
+    [[nodiscard]] IndexTTLs getIndexTTLs() const;
+
     /// Convert description to string. Includes only explicitly created indices
     [[nodiscard]] String explicitToString() const;
 

@@ -9,7 +9,7 @@ namespace DB
 
 class ASTFunction;
 
-/** name BY expr TYPE typename(args) GRANULARITY int in create query
+/** name BY expr TYPE typename(args) GRANULARITY int [TTL expr] in create query
   */
 class ASTIndexDeclaration : public IAST
 {
@@ -24,6 +24,8 @@ public:
     String name;
     UInt64 granularity = DEFAULT_INDEX_GRANULARITY;
     bool part_of_create_index_query = false;
+    /// The TTL expression is the last child. The type is optional, so the position alone doesn't identify it.
+    bool has_ttl = false;
 
     /** Get the text that identifies this element. */
     String getID(char) const override { return "Index"; }
@@ -35,6 +37,11 @@ public:
 
     ASTPtr getExpression() const;
     boost::intrusive_ptr<ASTFunction> getType() const;
+
+    /// Parts where this expression is in the past for all rows don't store the index.
+    ASTPtr getTTL() const;
+    /// `nullptr` removes the TTL.
+    void setTTL(ASTPtr ttl);
 
 protected:
     void formatImpl(WriteBuffer & ostr, const FormatSettings & s, FormatState & state, FormatStateStacked frame) const override;

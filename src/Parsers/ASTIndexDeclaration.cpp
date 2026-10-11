@@ -11,6 +11,7 @@
 #include <Parsers/ASTFunction.h>
 #include <Parsers/ASTLiteral.h>
 #include <Parsers/ASTSubquery.h>
+#include <Parsers/ASTTTLElement.h>
 #include <Parsers/ASTWithAlias.h>
 
 
@@ -93,18 +94,23 @@ ASTPtr ASTIndexDeclaration::clone() const
     /// to the original (otherwise `clone()->format()` diverges from `format()`).
     res->part_of_create_index_query = part_of_create_index_query;
 
+    if (auto ttl = getTTL())
+        res->setTTL(ttl->clone());
+
     return res;
 }
 
 void ASTIndexDeclaration::updateTreeHashImpl(SipHash & hash_state, bool ignore_aliases) const
 {
     /// `name` and `granularity` are not children, so the default implementation does not see them.
+    /// `has_ttl` tells a TTL from a type when the declaration has only one of them.
     /// `part_of_create_index_query` only affects formatting and is deliberately not hashed.
     /// The expected size is for 64-bit targets; the layout differs on 32-bit ones (the wasm parser build).
     static_assert(sizeof(void *) != 8 || sizeof(*this) == 72, "If members were added to ASTIndexDeclaration, hash them here unless they are purely cosmetic.");
     hash_state.update(name.size());
     hash_state.update(name);
     hash_state.update(granularity);
+    hash_state.update(has_ttl);
     IAST::updateTreeHashImpl(hash_state, ignore_aliases);
 }
 
@@ -117,12 +123,26 @@ ASTPtr ASTIndexDeclaration::getExpression() const
 
 boost::intrusive_ptr<ASTFunction> ASTIndexDeclaration::getType() const
 {
-    if (children.size() <= type_idx)
+    if (children.size() <= type_idx + has_ttl)
         return nullptr;
     auto func_ast = boost::dynamic_pointer_cast<ASTFunction>(children[type_idx]);
     if (!func_ast)
         throw Exception(ErrorCodes::LOGICAL_ERROR, "Index declaration type must be a function");
     return func_ast;
+}
+
+ASTPtr ASTIndexDeclaration::getTTL() const
+{
+    return has_ttl ? children.back() : nullptr;
+}
+
+void ASTIndexDeclaration::setTTL(ASTPtr ttl)
+{
+    if (has_ttl)
+        children.pop_back();
+    has_ttl = ttl != nullptr;
+    if (has_ttl)
+        children.push_back(std::move(ttl));
 }
 
 void ASTIndexDeclaration::writeJSON(WriteBuffer & out) const
@@ -134,6 +154,7 @@ void ASTIndexDeclaration::writeJSON(WriteBuffer & out) const
         w.writeBool("part_of_create_index_query", true);
     w.writeChild("expression", getExpression());
     w.writeChild("index_type", getType());
+    w.writeChild("ttl", getTTL());
 }
 
 void ASTIndexDeclaration::readJSON(const Poco::JSON::Object & json)
@@ -156,6 +177,12 @@ void ASTIndexDeclaration::readJSON(const Poco::JSON::Object & json)
             throw Exception(ErrorCodes::BAD_ARGUMENTS, "Index declaration type must be a function during AST JSON deserialization");
         children.push_back(index_type);
     }
+
+    /// `ParserIndexDeclaration` reads the TTL as one expression, and the stored declaration has to parse again.
+    auto ttl = r.readExpressionChild("ttl");
+    if (ttl && (ttl->as<ASTExpressionList>() || ttl->as<ASTTTLElement>()))
+        throw Exception(ErrorCodes::BAD_ARGUMENTS, "Index declaration 'ttl' must be an expression during AST JSON deserialization");
+    setTTL(std::move(ttl));
 }
 
 void ASTIndexDeclaration::formatImpl(WriteBuffer & ostr, const FormatSettings & s, FormatState & state, FormatStateStacked frame) const
@@ -219,6 +246,15 @@ void ASTIndexDeclaration::formatImpl(WriteBuffer & ostr, const FormatSettings & 
 
     /// Always emit so AST round-trip is invariant for every granularity (zero included).
     ostr << " GRANULARITY " << granularity;
+
+    if (auto ttl = getTTL())
+    {
+        ostr << " TTL ";
+        auto nested_frame = frame;
+        if (auto * ast_alias = dynamic_cast<ASTWithAlias *>(ttl.get()); ast_alias && !ast_alias->tryGetAlias().empty())
+            nested_frame.need_parens = true;
+        ttl->format(ostr, s, state, nested_frame);
+    }
 }
 
 UInt64 getSecondaryIndexGranularity(const boost::intrusive_ptr<ASTFunction> & type, const ASTPtr & granularity)

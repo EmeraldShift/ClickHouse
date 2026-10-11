@@ -366,6 +366,8 @@ NameSet getColumnsRequiredToRecalculateTTL(const StorageInMemoryMetadata & metad
         add(ttl);
     for (const auto & ttl : metadata.getRecompressionTTLs())
         add(ttl);
+    for (const auto & [name, ttl] : metadata.getIndexTTLs())
+        add(ttl);
 
     return res;
 }

@@ -73,6 +73,7 @@ StorageInMemoryMetadata::StorageInMemoryMetadata(const StorageInMemoryMetadata &
     , sampling_key(other.sampling_key)
     , unique_key(other.unique_key)
     , column_ttls_by_name(other.column_ttls_by_name)
+    , index_ttls_by_name(other.index_ttls_by_name)
     , table_ttl(other.table_ttl)
     , settings_changes(other.settings_changes)
     , settings_changes_names(other.settings_changes_names)
@@ -112,6 +113,7 @@ StorageInMemoryMetadata & StorageInMemoryMetadata::operator=(const StorageInMemo
     sampling_key = other.sampling_key;
     unique_key = other.unique_key;
     column_ttls_by_name = other.column_ttls_by_name;
+    index_ttls_by_name = other.index_ttls_by_name;
     table_ttl = other.table_ttl;
     settings_changes = other.settings_changes;
     settings_changes_names = other.settings_changes_names;
@@ -505,6 +507,16 @@ bool StorageInMemoryMetadata::hasAnyGroupByTTL() const
     return !table_ttl.group_by_ttl.empty();
 }
 
+const TTLIndicesDescription & StorageInMemoryMetadata::getIndexTTLs() const
+{
+    return index_ttls_by_name;
+}
+
+bool StorageInMemoryMetadata::hasAnyIndexTTL() const
+{
+    return !index_ttls_by_name.empty();
+}
+
 ColumnDependencies StorageInMemoryMetadata::getColumnDependencies(
     const NameSet & updated_columns,
     bool include_ttl_target,
@@ -576,6 +588,9 @@ ColumnDependencies StorageInMemoryMetadata::getColumnDependencies(
         add_for_rows_ttl(entry.expression_columns, required_ttl_columns);
 
     for (const auto & entry : getRecompressionTTLs())
+        add_dependent_columns(entry.expression_columns.getNames(), required_ttl_columns);
+
+    for (const auto & [_, entry] : getIndexTTLs())
         add_dependent_columns(entry.expression_columns.getNames(), required_ttl_columns);
 
     for (const auto & [name, entry] : getColumnTTLs())

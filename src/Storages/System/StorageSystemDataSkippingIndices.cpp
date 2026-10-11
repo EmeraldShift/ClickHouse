@@ -46,6 +46,7 @@ StorageSystemDataSkippingIndices::StorageSystemDataSkippingIndices(const Storage
             { "expr", make_intrusive<DataTypeString>(), "Expression for the index calculation."},
             { "creation", creation_datatype, "Whether the index was created implicitly (via add_minmax_index_for_numeric_columns or similar)"},
             { "granularity", make_intrusive<DataTypeUInt64>(), "The number of granules in the block."},
+            { "ttl", make_intrusive<DataTypeString>(), "The TTL expression of the index. Empty if the index has no TTL."},
             { "data_compressed_bytes", make_intrusive<DataTypeUInt64>(), "The size of compressed data, in bytes."},
             { "data_uncompressed_bytes", make_intrusive<DataTypeUInt64>(), "The size of decompressed data, in bytes."},
             { "marks_bytes", make_intrusive<DataTypeUInt64>(), "The size of marks, in bytes."},
@@ -173,6 +174,16 @@ protected:
                     // 'granularity' column
                     if (column_mask[src_index++])
                         res_columns[res_index++]->insert(index.granularity);
+
+                    // 'ttl' column
+                    if (column_mask[src_index++])
+                    {
+                        const auto * declaration = index.definition_ast->as<ASTIndexDeclaration>();
+                        if (auto ttl = declaration ? declaration->getTTL() : nullptr)
+                            res_columns[res_index++]->insert(ttl->formatForLogging());
+                        else
+                            res_columns[res_index++]->insertDefault();
+                    }
 
                     auto secondary_index_size = secondary_index_sizes.find(index.name);
 

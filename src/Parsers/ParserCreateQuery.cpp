@@ -173,6 +173,7 @@ bool ParserIndexDeclaration::parseImpl(Pos & pos, ASTPtr & node, Expected & expe
 {
     ParserKeyword s_type(Keyword::TYPE);
     ParserKeyword s_granularity(Keyword::GRANULARITY);
+    ParserKeyword s_ttl(Keyword::TTL);
 
     ParserIdentifier name_p;
     ParserExpressionWithOptionalArguments type_p;
@@ -183,6 +184,7 @@ bool ParserIndexDeclaration::parseImpl(Pos & pos, ASTPtr & node, Expected & expe
     ASTPtr expr;
     ASTPtr type;
     ASTPtr granularity;
+    ASTPtr ttl;
 
     if (!name_p.parse(pos, name, expected))
         return false;
@@ -202,8 +204,15 @@ bool ParserIndexDeclaration::parseImpl(Pos & pos, ASTPtr & node, Expected & expe
             return false;
     }
 
+    if (s_ttl.ignore(pos, expected))
+    {
+        if (!expression_p.parse(pos, ttl, expected))
+            return false;
+    }
+
     auto index = make_intrusive<ASTIndexDeclaration>(expr, type, name->as<ASTIdentifier &>().name());
     index->granularity = getSecondaryIndexGranularity(index->getType(), granularity);
+    index->setTTL(std::move(ttl));
     node = index;
     return true;
 }
