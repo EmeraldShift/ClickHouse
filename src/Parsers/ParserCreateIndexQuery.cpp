@@ -188,11 +188,12 @@ Adds a [data skipping index](/reference/engines/table-engines/mergetree-family/m
 ## Syntax {#syntax}
 
 ```sql
-CREATE [UNIQUE] INDEX [IF NOT EXISTS] name ON [db.]table [ON CLUSTER cluster] expression TYPE type [GRANULARITY value]
+CREATE [UNIQUE] INDEX [IF NOT EXISTS] name ON [db.]table [ON CLUSTER cluster] expression TYPE type [GRANULARITY value] [TTL ttl_expr]
 ```
 
 - `expression` - the indexed expression, optionally in parentheses. A parenthesized list `(expr1, expr2, ...)` creates one index on all the expressions, as `INDEX name (expr1, expr2, ...)` does in `CREATE TABLE`.
 - `TYPE type [GRANULARITY value]` - as in the `INDEX` clause of `CREATE TABLE`, see [skip index types](/reference/engines/table-engines/mergetree-family/mergetree#skip-index-types).
+- `TTL ttl_expr` - as in the `INDEX` clause of `CREATE TABLE`, see [skip index TTL](/reference/engines/table-engines/mergetree-family/mergetree#mergetree-skip-index-ttl).
 - `IF NOT EXISTS` - if the table already has an index named `name`, the query does nothing.
 
 Like `ADD INDEX`, the statement changes only the table metadata. To build the index for the data already in the table, run [`ALTER TABLE ... MATERIALIZE INDEX`](/reference/statements/alter/skipping-index#materialize-index).
@@ -228,7 +229,7 @@ SELECT name, type, expr, granularity FROM system.data_skipping_indices WHERE dat
 - [`system.data_skipping_indices`](/reference/system-tables/data_skipping_indices)
 )DOCS_MD",
         .syntax = R"(
-CREATE [UNIQUE] INDEX [IF NOT EXISTS] name ON [db.]table [ON CLUSTER cluster] expression TYPE type [GRANULARITY value]
+CREATE [UNIQUE] INDEX [IF NOT EXISTS] name ON [db.]table [ON CLUSTER cluster] expression TYPE type [GRANULARITY value] [TTL ttl_expr]
 )",
         .parent = "CREATE",
         .related = {"ALTER TABLE ... INDEX", "CREATE TABLE", "DROP"},

@@ -141,8 +141,8 @@ CREATE TABLE [IF NOT EXISTS] [db.]table_name [ON CLUSTER cluster]
     name1 [type1] [DEFAULT|MATERIALIZED|ALIAS expr1] [TTL expr1],
     name2 [type2] [DEFAULT|MATERIALIZED|ALIAS expr2] [TTL expr2],
     ...
-    INDEX index_name1 expr1 TYPE type1(...) [GRANULARITY value1],
-    INDEX index_name2 expr2 TYPE type2(...) [GRANULARITY value2]
+    INDEX index_name1 expr1 TYPE type1(...) [GRANULARITY value1] [TTL expr1],
+    INDEX index_name2 expr2 TYPE type2(...) [GRANULARITY value2] [TTL expr2]
 ) ENGINE = MergeTree()
 ORDER BY expr
 [PARTITION BY expr]
@@ -1408,8 +1408,8 @@ CREATE TABLE [IF NOT EXISTS] [db.]table_name [ON CLUSTER cluster]
     name1 [type1] [[NOT] NULL] [DEFAULT|MATERIALIZED|ALIAS|EPHEMERAL expr1] [COMMENT ...] [CODEC(codec1)] [STATISTICS(stat1)] [TTL expr1] [PRIMARY KEY] [SETTINGS (name = value, ...)],
     name2 [type2] [[NOT] NULL] [DEFAULT|MATERIALIZED|ALIAS|EPHEMERAL expr2] [COMMENT ...] [CODEC(codec2)] [STATISTICS(stat2)] [TTL expr2] [PRIMARY KEY] [SETTINGS (name = value, ...)],
     ...
-    INDEX index_name1 expr1 TYPE type1(...) [GRANULARITY value1],
-    INDEX index_name2 expr2 TYPE type2(...) [GRANULARITY value2],
+    INDEX index_name1 expr1 TYPE type1(...) [GRANULARITY value1] [TTL expr1],
+    INDEX index_name2 expr2 TYPE type2(...) [GRANULARITY value2] [TTL expr2],
     ...
     PROJECTION projection_name_1 (SELECT <COLUMN LIST EXPR> [GROUP BY] [ORDER BY]),
     PROJECTION projection_name_2 (SELECT <COLUMN LIST EXPR> [GROUP BY] [ORDER BY])
@@ -1712,7 +1712,7 @@ ClickHouse uses this logic not only for days of the month sequences, but for any
 The index declaration is in the columns section of the `CREATE` query.
 
 ```sql
-INDEX index_name expr TYPE type(...) [GRANULARITY granularity_value]
+INDEX index_name expr TYPE type(...) [GRANULARITY granularity_value] [TTL ttl_expr]
 ```
 
 For tables from the `*MergeTree` family, data skipping indices can be specified.
@@ -1720,6 +1720,8 @@ For tables from the `*MergeTree` family, data skipping indices can be specified.
 These indices aggregate some information about the specified expression on blocks, which consist of `granularity_value` granules (the size of the granule is specified using the `index_granularity` setting in the table engine). Then these aggregates are used in `SELECT` queries for reducing the amount of data to read from the disk by skipping big blocks of data where the `where` query cannot be satisfied.
 
 The `GRANULARITY` clause can be omitted, the default value of `granularity_value` is 1.
+
+The `TTL` clause can be omitted too. With it, data parts in which all rows have expired don't store the index, see [Skip index TTL](#mergetree-skip-index-ttl).
 
 **Example**
 
@@ -2071,7 +2073,7 @@ Reading from a table is automatically parallelized.
 
 Determines the lifetime of values.
 
-The `TTL` clause can be set for the whole table and for each individual column. Table-level `TTL` can also specify the logic of automatic moving data between disks and volumes, or recompressing parts where all the data has been expired.
+The `TTL` clause can be set for the whole table, for each individual column and for each [skip index](#mergetree-skip-index-ttl). Table-level `TTL` can also specify the logic of automatic moving data between disks and volumes, or recompressing parts where all the data has been expired.
 
 Expressions must evaluate to [Date](/reference/data-types/date), [Date32](/reference/data-types/date32), [DateTime](/reference/data-types/datetime) or [DateTime64](/reference/data-types/datetime64) data type.
 
@@ -2233,6 +2235,44 @@ ENGINE = MergeTree
 ORDER BY (k1, k2)
 TTL d + INTERVAL 1 MONTH GROUP BY k1, k2 SET x = max(x), y = min(y);
 ```
+
+### Skip index TTL {#mergetree-skip-index-ttl}
+
+A [data skipping index](#table_engine-mergetree-data_skipping-indexes) can have a `TTL` expression in its declaration. When the expression is in the past for all rows of a data part, ClickHouse deletes the files of the index from the part. Queries then read the part without the index.
+
+**Examples**
+
+#### Creating a table, where an index is deleted from expired parts: {#creating-a-table-where-an-index-is-deleted-from-expired-parts}
+
+The text index is kept for the last 7 days of logs:
+
+```sql
+CREATE TABLE logs
+(
+    timestamp DateTime,
+    service LowCardinality(String),
+    message String,
+    INDEX message_text message TYPE text(tokenizer = splitByNonAlpha) TTL timestamp + INTERVAL 7 DAY
+)
+ENGINE = MergeTree
+PARTITION BY toYYYYMMDD(timestamp)
+ORDER BY (service, timestamp);
+```
+
+A part keeps the index while any of its rows hasn't expired, so a merge of old and new rows writes the index for all of them. Partitioning by time keeps old rows apart from new ones.
+
+#### Altering TTL of the index {#altering-ttl-of-the-index}
+
+```sql
+ALTER TABLE logs MODIFY INDEX message_text TTL timestamp + INTERVAL 30 DAY;
+ALTER TABLE logs MODIFY INDEX message_text REMOVE TTL;
+```
+
+A part stores the latest value of the `TTL` expression among its rows. A part written before the index got that expression has no value for it, and keeps the index until a merge or `ALTER TABLE ... MATERIALIZE TTL` calculates the value. `MODIFY INDEX ... TTL` runs `MATERIALIZE TTL` if the setting `materialize_ttl_after_modify` is enabled. `ADD INDEX ... TTL` doesn't run it.
+
+#### Deleting the files of expired indexes {#deleting-the-files-of-expired-indexes}
+
+Merges leave an expired index out of the parts they write. If the `TTL` expression reads columns outside the sorting and partition keys, a merge that can change them, like a `SummingMergeTree` merge, may keep an expired index until a later merge. A dedicated merge also deletes the index files from a single part if the part's files can be hardlinked. This covers parts that are not merged again, for example because they reached the maximum size. Other parts keep the index until a merge or `OPTIMIZE ... FINAL` rewrites them. The table setting `ttl_clear_index_merges` turns the dedicated merges on and off. `ALTER TABLE ... MATERIALIZE TTL` does not delete index files itself, and `ALTER TABLE ... MATERIALIZE INDEX` writes them again.
 
 ### Removing expired data {#mergetree-removing-expired-data}
 

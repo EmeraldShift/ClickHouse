@@ -2778,7 +2778,7 @@ The following operations are available:
 
 ## ADD INDEX {#add-index}
 
-`ALTER TABLE [db.]table_name [ON CLUSTER cluster] ADD INDEX [IF NOT EXISTS] name expression TYPE type [GRANULARITY value] [FIRST|AFTER name]` - Adds index description to tables metadata. [`CREATE INDEX`](/reference/statements/create/skipping-index) adds an index with a standalone statement.
+`ALTER TABLE [db.]table_name [ON CLUSTER cluster] ADD INDEX [IF NOT EXISTS] name expression TYPE type [GRANULARITY value] [TTL ttl_expr] [FIRST|AFTER name]` - Adds index description to tables metadata. [`CREATE INDEX`](/reference/statements/create/skipping-index) adds an index with a standalone statement.
 
 ## DROP INDEX {#drop-index}
 
@@ -2794,7 +2794,15 @@ The following operations are available:
 
 `ALTER TABLE [db.]table_name [ON CLUSTER cluster] CLEAR INDEX [IF EXISTS] name [IN PARTITION partition_name]` - Deletes the secondary index files from disk without removing description. Implemented as a [mutation](/reference/statements/alter/index#mutations).
 
-The commands `ADD`, `DROP`, and `CLEAR` are lightweight in the sense that they only change metadata or remove files.
+## MODIFY INDEX {#modify-index}
+
+`ALTER TABLE [db.]table_name [ON CLUSTER cluster] MODIFY INDEX [IF EXISTS] name TTL ttl_expr` - Sets or changes the [TTL](/reference/engines/table-engines/mergetree-family/mergetree#mergetree-skip-index-ttl) of the index. If the setting `materialize_ttl_after_modify` is enabled and the TTL changes, the command also runs [`MATERIALIZE TTL`](/reference/statements/alter/ttl), which is a [mutation](/reference/statements/alter/index#mutations).
+
+`ALTER TABLE [db.]table_name [ON CLUSTER cluster] MODIFY INDEX [IF EXISTS] name REMOVE TTL` - Removes the TTL of the index.
+
+`MODIFY INDEX` can't change the other properties of an index.
+
+The commands `ADD`, `DROP`, `CLEAR`, and `MODIFY` are lightweight in the sense that they only change metadata or remove files.
 Also, they are replicated, syncing indices metadata via ClickHouse Keeper or ZooKeeper.
 
 <Note>
@@ -2809,10 +2817,12 @@ On replicated tables, rapid separate `ALTER`s against one table can raise `CANNO
 Multiple `MATERIALIZE INDEX` clauses can appear in one `ALTER`. The covered case in-tree is packing several `ADD INDEX` clauses together with `MATERIALIZE INDEX` for those same new indexes in a single statement (`tests/queries/0_stateless/02911_add_index_and_materialize_index.sql`). That packed form is for ordinary (non-`DatabaseReplicated`) databases — `DatabaseReplicated` rejects mixed `ADD INDEX` + `MATERIALIZE INDEX` segments with `QUERY_IS_PROHIBITED`. Materialize-only multi-clause forms on already-existing indexes follow the same metadata-snapshot prepare path in the current implementation, but that exact shape is not yet covered by a focused stateless test—treat it as current implementation behavior rather than a separately guaranteed contract until such coverage exists. For ordered apply, issue one `MATERIALIZE INDEX` per statement and wait with [`mutations_sync`](/reference/settings/session-settings/mutations#mutations_sync).
 )DOCS_MD",
         .syntax = R"(
-ALTER TABLE [db.]table_name [ON CLUSTER cluster] ADD INDEX [IF NOT EXISTS] name expression TYPE type [GRANULARITY value] [FIRST|AFTER name]
+ALTER TABLE [db.]table_name [ON CLUSTER cluster] ADD INDEX [IF NOT EXISTS] name expression TYPE type [GRANULARITY value] [TTL ttl_expr] [FIRST|AFTER name]
 ALTER TABLE [db.]table_name [ON CLUSTER cluster] DROP INDEX [IF EXISTS] name
 ALTER TABLE [db.]table_name [ON CLUSTER cluster] MATERIALIZE INDEX [IF EXISTS] name [IN PARTITION partition_name]
 ALTER TABLE [db.]table_name [ON CLUSTER cluster] CLEAR INDEX [IF EXISTS] name [IN PARTITION partition_name]
+ALTER TABLE [db.]table_name [ON CLUSTER cluster] MODIFY INDEX [IF EXISTS] name TTL ttl_expr
+ALTER TABLE [db.]table_name [ON CLUSTER cluster] MODIFY INDEX [IF EXISTS] name REMOVE TTL
 )",
         .parent = "ALTER",
         .related = {"ALTER", "CREATE TABLE", "CREATE INDEX", "HYPOTHETICAL INDEX", "ALTER TABLE ... PROJECTION"},

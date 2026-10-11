@@ -7016,7 +7016,8 @@ scheduling a mutation (see `system.mutations`). This covers:
   `ALTER TABLE ... RENAME COLUMN` of any column including an `ALIAS`,
   `ALTER TABLE ... DROP INDEX`, `... CLEAR INDEX`, `... DROP PROJECTION`,
   `... CLEAR PROJECTION`, `... DROP STATISTICS`, `... CLEAR STATISTICS`, and
-  `ALTER TABLE ... MODIFY TTL` when `materialize_ttl_after_modify` is enabled.
+  `ALTER TABLE ... MODIFY TTL` and `... MODIFY INDEX ... TTL` when `materialize_ttl_after_modify`
+  is enabled.
 - `ALTER TABLE ... UPDATE` whenever it runs as a heavyweight mutation, which is the default
   `alter_update_mode = 'heavy'` and every case the other modes fall back to,
   `ALTER TABLE ... DELETE WHERE`, `ALTER TABLE ... MATERIALIZE INDEX`,
