@@ -6709,7 +6709,7 @@ void MergeTreeData::checkAlterEligibility(const AlterCommands & commands, Contex
                 && command.ttl)
                 throw Exception(ErrorCodes::SUPPORT_IS_DISABLED,
                     "Column TTL is not supported on tables with UNIQUE KEY");
-            if (command.type == AlterCommand::ADD_INDEX && command.ttl)
+            if ((command.type == AlterCommand::ADD_INDEX || command.type == AlterCommand::MODIFY_INDEX) && command.ttl)
                 throw Exception(ErrorCodes::SUPPORT_IS_DISABLED,
                     "Skip index TTL is not supported on tables with UNIQUE KEY");
 

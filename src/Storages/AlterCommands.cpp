@@ -598,6 +598,19 @@ std::optional<AlterCommand> AlterCommand::parse(const ASTAlterCommand * command_
 
         return command;
     }
+    if (command_ast->type == ASTAlterCommand::MODIFY_INDEX)
+    {
+        AlterCommand command;
+        command.ast = command_ast->clone();
+        command.type = AlterCommand::MODIFY_INDEX;
+        command.index_name = command_ast->index->as<ASTIdentifier &>().name();
+        command.if_exists = command_ast->if_exists;
+        command.to_remove = removePropertyFromString(command_ast->remove_property);
+        if (command_ast->ttl)
+            command.ttl = command_ast->ttl->clone();
+
+        return command;
+    }
     if (command_ast->type == ASTAlterCommand::DROP_STATISTICS)
     {
         AlterCommand command;
@@ -1135,6 +1148,41 @@ void AlterCommand::apply(
             }
 
             metadata.secondary_indices.erase(erase_it);
+        }
+    }
+    else if (type == MODIFY_INDEX)
+    {
+        auto modify_it = std::find_if(
+                metadata.secondary_indices.begin(),
+                metadata.secondary_indices.end(),
+                [this](const auto & index)
+                {
+                    return index.name == index_name;
+                });
+
+        if (modify_it == metadata.secondary_indices.end())
+        {
+            if (if_exists)
+                return;
+            auto hints = metadata.secondary_indices.getHints(index_name);
+            auto hints_string = !hints.empty() ? ", may be you meant: " + toString(hints) : "";
+            throw Exception(ErrorCodes::BAD_ARGUMENTS, "Wrong index name. Cannot find index {} to modify{}",
+                backQuote(index_name), hints_string);
+        }
+
+        if (modify_it->isImplicitlyCreated())
+            throw Exception(ErrorCodes::BAD_ARGUMENTS, "Cannot modify implicitly created index {}", backQuote(index_name));
+
+        auto & declaration = modify_it->definition_ast->as<ASTIndexDeclaration &>();
+        if (to_remove == RemoveProperty::TTL)
+        {
+            if (!declaration.getTTL())
+                throw Exception(ErrorCodes::BAD_ARGUMENTS, "Index {} doesn't have TTL, cannot remove it", backQuote(index_name));
+            declaration.setTTL(nullptr);
+        }
+        else
+        {
+            declaration.setTTL(ttl->clone());
         }
     }
     else if (type == ADD_STATISTICS)
@@ -1803,6 +1851,15 @@ bool AlterCommand::isTTLAlter(const StorageInMemoryMetadata & metadata) const
         return metadata.table_ttl.definition_ast->formatIgnoringRedundantParentheses() != ttl->formatIgnoringRedundantParentheses();
     }
 
+    if (type == MODIFY_INDEX)
+    {
+        /// Removing the TTL needs no mutation, as for a column.
+        if (!ttl || !metadata.secondary_indices.has(index_name))
+            return false;
+        const auto old_ttl = metadata.secondary_indices.getByName(index_name).definition_ast->as<ASTIndexDeclaration &>().getTTL();
+        return !old_ttl || old_ttl->formatIgnoringRedundantParentheses() != ttl->formatIgnoringRedundantParentheses();
+    }
+
     if (!ttl || type != MODIFY_COLUMN)
         return false;
 
@@ -2117,7 +2174,7 @@ void AlterCommands::apply(
     /// is checked against the settings of the query.
     NameSet indices_with_fresh_ttl;
     for (const AlterCommand & command : *this)
-        if (!command.ignore && command.ttl && command.type == AlterCommand::ADD_INDEX)
+        if (!command.ignore && command.ttl && (command.type == AlterCommand::ADD_INDEX || command.type == AlterCommand::MODIFY_INDEX))
             indices_with_fresh_ttl.insert(command.index_name);
     metadata_copy.index_ttls_by_name.clear();
     for (const auto & [name, ast] : metadata_copy.secondary_indices.getIndexTTLs())

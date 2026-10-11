@@ -426,6 +426,7 @@ The hierarchy of privileges in ClickHouse is shown below:
         - `ALTER CLEAR INDEX`
         - `ALTER DROP INDEX`
         - `ALTER MATERIALIZE INDEX`
+        - `ALTER MODIFY INDEX`
         - `ALTER ORDER BY`
         - `ALTER SAMPLE BY`
       - `ALTER MATERIALIZE TTL`
@@ -686,6 +687,7 @@ Allows executing [ALTER](/reference/statements/alter/index) queries according to
   - `ALTER DROP INDEX`. Level: `TABLE`. Aliases: `DROP INDEX`
   - `ALTER MATERIALIZE INDEX`. Level: `TABLE`. Aliases: `MATERIALIZE INDEX`
   - `ALTER CLEAR INDEX`. Level: `TABLE`. Aliases: `CLEAR INDEX`
+  - `ALTER MODIFY INDEX`. Level: `TABLE`. Aliases: `MODIFY INDEX`
   - `ALTER CONSTRAINT`. Level: `GROUP`. Aliases: `CONSTRAINT`
   - `ALTER ADD CONSTRAINT`. Level: `TABLE`. Aliases: `ADD CONSTRAINT`
   - `ALTER DROP CONSTRAINT`. Level: `TABLE`. Aliases: `DROP CONSTRAINT`

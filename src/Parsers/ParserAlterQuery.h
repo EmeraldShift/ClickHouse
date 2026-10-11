@@ -29,6 +29,7 @@ namespace DB
   *     [DROP INDEX [IF EXISTS] index_name]
   *     [CLEAR INDEX [IF EXISTS] index_name IN PARTITION partition]
   *     [MATERIALIZE INDEX [IF EXISTS] index_name [IN PARTITION partition]]
+  *     [MODIFY INDEX [IF EXISTS] index_name TTL expr | REMOVE TTL]
   */
 
 class ParserAlterQuery : public IParserBase

@@ -44,6 +44,7 @@ struct AlterCommand
         MODIFY_SAMPLE_BY,
         ADD_INDEX,
         DROP_INDEX,
+        MODIFY_INDEX,
         ADD_CONSTRAINT,
         DROP_CONSTRAINT,
         MODIFY_CONSTRAINT,
@@ -126,7 +127,7 @@ struct AlterCommand
     ASTPtr index_decl = nullptr;
     String after_index_name;
 
-    /// For ADD/DROP INDEX
+    /// For ADD/DROP/MODIFY INDEX
     String index_name;
 
     // For ADD/MODIFY CONSTRAINT
@@ -184,7 +185,7 @@ struct AlterCommand
     /// Target column name
     String rename_to;
 
-    /// What to remove from column (or TTL)
+    /// What to remove from column or skip index (or TTL)
     RemoveProperty to_remove = RemoveProperty::NO_PROPERTY;
 
     /// Is this MODIFY COLUMN MODIFY SETTING or MODIFY COLUMN column with settings declaration)

@@ -50,6 +50,7 @@ public:
         ADD_INDEX,
         DROP_INDEX,
         MATERIALIZE_INDEX,
+        MODIFY_INDEX,
 
         ADD_CONSTRAINT,
         DROP_CONSTRAINT,
@@ -125,6 +126,7 @@ public:
      *  The DROP INDEX query stores the name for deletion.
      *  The MATERIALIZE INDEX query stores the name of the index to materialize.
      *  The CLEAR INDEX query stores the name of the index to clear.
+     *  The MODIFY INDEX query stores the name of the index to modify.
      */
     IAST * index = nullptr;
 
@@ -168,7 +170,7 @@ public:
     /// A column comment
     IAST * comment = nullptr;
 
-    /// For MODIFY TTL query
+    /// For MODIFY TTL query, a list of TTL elements. For MODIFY INDEX ... TTL query, an expression.
     IAST * ttl = nullptr;
 
     /// FOR MODIFY_SETTING
@@ -242,7 +244,7 @@ public:
     String execute_command_name;
     IAST * execute_args = nullptr;
 
-    /// Which property user want to remove
+    /// Which property user want to remove, for MODIFY COLUMN ... REMOVE and MODIFY INDEX ... REMOVE
     String remove_property;
 
     String getID(char delim) const override;

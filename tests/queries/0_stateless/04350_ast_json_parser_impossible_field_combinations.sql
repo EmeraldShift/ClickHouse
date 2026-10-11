@@ -146,6 +146,17 @@ SELECT formatQueryFromJSON(replace(parseQueryToJSON('CREATE INDEX idx ON t (a) T
 SELECT formatQueryFromJSON(replace(parseQueryToJSON('CREATE INDEX idx ON t (a) TTL d'), '"ttl":{"type":"Identifier","name":"d"}', '"ttl":{"type":"TTLElement","mode":"DELETE","destination_type":"DELETE","if_exists":false,"ttl_expr":{"type":"Identifier","name":"d"}}')); -- { serverError BAD_ARGUMENTS }
 
 -- ---------------------------------------------------------------------------
+-- ALTER MODIFY INDEX: the parser produces exactly one of `TTL <expression>` and `REMOVE TTL`, and the
+-- TTL is a plain expression. `formatImpl` would print any other `remove_property`, which doesn't parse.
+-- ---------------------------------------------------------------------------
+SELECT formatQueryFromJSON(parseQueryToJSON('ALTER TABLE t MODIFY INDEX IF EXISTS idx TTL d + 1'));
+SELECT formatQueryFromJSON(parseQueryToJSON('ALTER TABLE t MODIFY INDEX idx REMOVE TTL'));
+SELECT formatQueryFromJSON(replace(parseQueryToJSON('ALTER TABLE t MODIFY INDEX idx REMOVE TTL'), '"remove_property":"TTL"', '"remove_property":"COMMENT"')); -- { serverError BAD_ARGUMENTS }
+SELECT formatQueryFromJSON(replace(parseQueryToJSON('ALTER TABLE t MODIFY INDEX idx REMOVE TTL'), '"remove_property":"TTL",', '')); -- { serverError BAD_ARGUMENTS }
+SELECT formatQueryFromJSON(replace(parseQueryToJSON('ALTER TABLE t MODIFY INDEX idx TTL d'), '"index":{', '"remove_property":"TTL","index":{')); -- { serverError BAD_ARGUMENTS }
+SELECT formatQueryFromJSON(replace(parseQueryToJSON('ALTER TABLE t MODIFY INDEX idx TTL d'), '"ttl":{"type":"Identifier","name":"d"}', '"ttl":{"type":"ExpressionList","children":[{"type":"Identifier","name":"d"}]}')); -- { serverError BAD_ARGUMENTS }
+
+-- ---------------------------------------------------------------------------
 -- `LIMIT BY ALL` is parser-produced with an empty `limit_by` list (so it must round-trip), but a
 -- *non-empty* explicit `LIMIT BY` list alongside `LIMIT BY ALL` is parser-impossible.
 -- ---------------------------------------------------------------------------

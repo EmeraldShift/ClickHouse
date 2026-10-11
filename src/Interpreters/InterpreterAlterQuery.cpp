@@ -1256,6 +1256,11 @@ AccessRightsElements InterpreterAlterQuery::getRequiredAccessForCommand(
             required_access.emplace_back(AccessType::ALTER_MATERIALIZE_INDEX, database, table);
             break;
         }
+        case ASTAlterCommand::MODIFY_INDEX:
+        {
+            required_access.emplace_back(AccessType::ALTER_MODIFY_INDEX, database, table);
+            break;
+        }
         case ASTAlterCommand::ADD_CONSTRAINT:
         {
             required_access.emplace_back(AccessType::ALTER_ADD_CONSTRAINT, database, table);

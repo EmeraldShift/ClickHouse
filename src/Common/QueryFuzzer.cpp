@@ -9378,6 +9378,7 @@ void QueryFuzzer::fuzz(ASTPtr & ast)
                 break;
             case ASTAlterCommand::DROP_CONSTRAINT:
             case ASTAlterCommand::MODIFY_CONSTRAINT:
+            case ASTAlterCommand::MODIFY_INDEX:
             case ASTAlterCommand::COMMENT_COLUMN:
             case ASTAlterCommand::RENAME_COLUMN:
             case ASTAlterCommand::MATERIALIZE_COLUMN:

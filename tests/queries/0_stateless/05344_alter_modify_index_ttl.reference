@@ -1,0 +1,11 @@
+INDEX idx_k k TYPE minmax GRANULARITY 1, INDEX idx_v v TYPE minmax GRANULARITY 1 TTL d + toIntervalDay(1)
+[('d + toIntervalDay(1)','2000-01-02 00:00:00')]
+(MATERIALIZE TTL)
+1
+0
+1
+INDEX idx_k k TYPE minmax GRANULARITY 1, INDEX idx_v v TYPE minmax GRANULARITY 1
+INDEX idx_k k TYPE minmax GRANULARITY 1, INDEX idx_v v TYPE minmax GRANULARITY 1
+INDEX idx k TYPE minmax GRANULARITY 1 TTL d + toIntervalDay(1)
+modify_index_ttl_r1	[('d + toIntervalDay(1)','2000-01-02 00:00:00')]
+modify_index_ttl_r2	[('d + toIntervalDay(1)','2000-01-02 00:00:00')]

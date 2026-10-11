@@ -56,6 +56,7 @@ bool ParserAlterCommand::parseImpl(Pos & pos, ASTPtr & node, Expected & expected
 
     ParserKeyword s_add_index(Keyword::ADD_INDEX);
     ParserKeyword s_drop_index(Keyword::DROP_INDEX);
+    ParserKeyword s_modify_index(Keyword::MODIFY_INDEX);
     ParserKeyword s_clear_index(Keyword::CLEAR_INDEX);
     ParserKeyword s_materialize_index(Keyword::MATERIALIZE_INDEX);
 
@@ -360,6 +361,21 @@ bool ParserAlterCommand::parseImpl(Pos & pos, ASTPtr & node, Expected & expected
 
                 command->type = ASTAlterCommand::DROP_INDEX;
                 command->detach = false;
+            }
+            else if (s_modify_index.ignore(pos, expected))
+            {
+                if (s_if_exists.ignore(pos, expected))
+                    command->if_exists = true;
+
+                if (!parser_name.parse(pos, command_index, expected))
+                    return false;
+
+                if (s_remove_ttl.ignore(pos, expected))
+                    command->remove_property = toStringView(Keyword::TTL);
+                else if (!s_ttl.ignore(pos, expected) || !ParserExpression().parse(pos, command_ttl, expected))
+                    return false;
+
+                command->type = ASTAlterCommand::MODIFY_INDEX;
             }
             else if (s_clear_index.ignore(pos, expected))
             {

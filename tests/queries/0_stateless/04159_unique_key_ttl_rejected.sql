@@ -48,9 +48,10 @@ ALTER TABLE uk_ttl MODIFY COLUMN v String TTL d + INTERVAL 1 DAY; -- { serverErr
 ALTER TABLE uk_ttl ADD COLUMN w String;
 ALTER TABLE uk_ttl MODIFY COLUMN w String DEFAULT 'w';
 
--- Skip index TTL via ALTER ADD INDEX rejected. An index without a TTL is unaffected.
+-- Skip index TTL via ALTER ADD/MODIFY INDEX rejected. An index without a TTL is unaffected.
 ALTER TABLE uk_ttl ADD INDEX idx v TYPE minmax TTL d + INTERVAL 1 DAY; -- { serverError SUPPORT_IS_DISABLED }
 ALTER TABLE uk_ttl ADD INDEX idx v TYPE minmax;
+ALTER TABLE uk_ttl MODIFY INDEX idx TTL d + INTERVAL 1 DAY; -- { serverError SUPPORT_IS_DISABLED }
 
 DROP TABLE uk_ttl;
 

@@ -20,6 +20,7 @@
 #include <Parsers/ASTAssignment.h>
 #include <Parsers/ASTRefreshStrategy.h>
 #include <Parsers/ASTSelectWithUnionQuery.h>
+#include <Parsers/ASTWithAlias.h>
 #include <Storages/DataDestinationType.h>
 #include <base/scope_guard.h>
 #include <Common/SipHash.h>
@@ -386,7 +387,8 @@ void ASTAlterCommand::readJSON(const Poco::JSON::Object & json)
     readExprChild("ttl", ttl);
     /// `TTLDescription::getTTLFromAST` reads a child that is not an `ASTTTLElement` as a column TTL,
     /// so `ttl` carries the same list-of-`ASTTTLElement` contract as `ASTStorage`'s `ttl_table`.
-    if (ttl)
+    /// `MODIFY INDEX` is checked with its other fields below.
+    if (ttl && type != ASTAlterCommand::MODIFY_INDEX)
     {
         const auto * ttl_list = ttl->as<ASTExpressionList>();
         if (!ttl_list)
@@ -498,6 +500,17 @@ void ASTAlterCommand::readJSON(const Poco::JSON::Object & json)
         case ASTAlterCommand::DROP_INDEX:
         case ASTAlterCommand::MATERIALIZE_INDEX:
             require(index, "index");
+            break;
+        case ASTAlterCommand::MODIFY_INDEX:
+            require(index, "index");
+            /// The parser produces either `TTL <expression>` or `REMOVE TTL`. `formatImpl` prints `remove_property`
+            /// as it is, and the TTL is stored in the index declaration, which `ParserIndexDeclaration` has to read back.
+            if (ttl ? !remove_property.empty() : remove_property != "TTL")
+                throw Exception(ErrorCodes::BAD_ARGUMENTS,
+                    "`MODIFY INDEX` must have either 'ttl' or 'remove_property' TTL during AST JSON deserialization");
+            if (ttl && (ttl->as<ASTExpressionList>() || ttl->as<ASTTTLElement>()))
+                throw Exception(ErrorCodes::BAD_ARGUMENTS,
+                    "`MODIFY INDEX` 'ttl' must be an expression during AST JSON deserialization");
             break;
         case ASTAlterCommand::ADD_STATISTICS:
         case ASTAlterCommand::MODIFY_STATISTICS:
@@ -817,6 +830,24 @@ void ASTAlterCommand::formatImpl(WriteBuffer & ostr, const FormatSettings & sett
         {
             ostr << " AFTER ";
             index->format(ostr, settings, state, frame);
+        }
+    }
+    else if (type == ASTAlterCommand::MODIFY_INDEX)
+    {
+        ostr << "MODIFY INDEX " << (if_exists ? "IF EXISTS " : "");
+        index->format(ostr, settings, state, frame);
+
+        if (!remove_property.empty())
+        {
+            ostr << " REMOVE " << remove_property;
+        }
+        else
+        {
+            ostr << " TTL ";
+            auto nested_frame = frame;
+            if (auto * ast_alias = dynamic_cast<ASTWithAlias *>(ttl); ast_alias && !ast_alias->tryGetAlias().empty())
+                nested_frame.need_parens = true;
+            ttl->format(ostr, settings, state, nested_frame);
         }
     }
     else if (type == ASTAlterCommand::DROP_INDEX)
